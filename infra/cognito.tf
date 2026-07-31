@@ -57,11 +57,13 @@ resource "aws_cognito_user_pool_client" "app" {
   supported_identity_providers         = ["Google"]
 
   callback_urls = [
+    "https://financas.lucasdcunha.com.br/callback",
     "https://${aws_cloudfront_distribution.frontend.domain_name}/callback",
     "http://localhost:5173/callback",
   ]
 
   logout_urls = [
+    "https://financas.lucasdcunha.com.br/login",
     "https://${aws_cloudfront_distribution.frontend.domain_name}/login",
     "http://localhost:5173/login",
   ]

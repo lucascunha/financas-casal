@@ -28,7 +28,9 @@ Aplicação web para gestão financeira compartilhada entre o casal. Permite cad
 | Hosting | AWS S3 + CloudFront |
 | Infraestrutura | Terraform |
 
-Custo estimado na AWS: **< $1/mês** para uso doméstico (dentro do free tier).
+Custo estimado na AWS: **< $0,10/mês** para uso doméstico.
+
+**URL de produção:** https://financas.lucasdcunha.com.br
 
 ## Desenvolvimento local
 
@@ -72,7 +74,18 @@ O script lê os outputs do Terraform, gera o `.env.production`, faz o build e si
 | `google_client_secret` | Client Secret correspondente |
 | `allowed_emails` | Emails autorizados, separados por vírgula |
 
-As credenciais são passadas via `-var` e nunca devem ser commitadas.
+As credenciais são passadas via `terraform.tfvars` (excluído pelo `.gitignore`) e nunca devem ser commitadas.
+
+### Domínio personalizado
+
+A infraestrutura usa `financas.lucasdcunha.com.br` (DNS gerenciado pelo Cloudflare):
+
+| Recurso | Detalhe |
+|---|---|
+| Certificado SSL | ACM (`us-east-1`) com validação DNS automática |
+| CloudFront alias | `financas.lucasdcunha.com.br` → distribuição CloudFront |
+| DNS | CNAME no Cloudflare em modo **DNS only** (sem proxy) |
+| CAA | Registro `0 issue "amazon.com"` necessário para o ACM emitir o certificado |
 
 ## Estrutura do projeto
 
