@@ -1,11 +1,10 @@
-// Abstração de acesso ao localStorage.
-// Isola a serialização/deserialização em um único lugar.
-// Quando o backend existir, só este arquivo muda.
-
 const KEYS = {
-  accounts: 'reserva_familiar_accounts',
+  institutions: 'reserva_familiar_institutions',
+  investments: 'reserva_familiar_investments',
   history: 'reserva_familiar_history',
   settings: 'reserva_familiar_settings',
+  // chave legada — usada apenas para migração automática
+  legacyAccounts: 'reserva_familiar_accounts',
 } as const
 
 export function loadFromStorage<T>(key: keyof typeof KEYS, fallback: T): T {
@@ -21,6 +20,6 @@ export function saveToStorage<T>(key: keyof typeof KEYS, value: T): void {
   localStorage.setItem(KEYS[key], JSON.stringify(value))
 }
 
-export function clearStorage(key: keyof typeof KEYS): void {
+export function removeFromStorage(key: keyof typeof KEYS): void {
   localStorage.removeItem(KEYS[key])
 }

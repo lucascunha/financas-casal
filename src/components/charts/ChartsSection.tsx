@@ -1,26 +1,22 @@
 import { Card } from '@/components/common/Card'
 import { DistributionPieChart } from './DistributionPieChart'
 import { BalanceByInstitutionChart } from './BalanceByInstitutionChart'
-import { useFilteredAccounts } from '@/hooks/useFilteredAccounts'
-
-function groupByKey(
-  accounts: { institution: string; owner: string; balance: number }[],
-  key: 'institution' | 'owner'
-) {
-  const map = new Map<string, number>()
-  for (const a of accounts) {
-    map.set(a[key], (map.get(a[key]) ?? 0) + a.balance)
-  }
-  return Array.from(map.entries())
-    .map(([name, value]) => ({ name, value }))
-    .sort((a, b) => b.value - a.value)
-}
+import { useFilteredInstitutions } from '@/hooks/useFilteredInstitutions'
 
 export function ChartsSection() {
-  const accounts = useFilteredAccounts()
+  const institutions = useFilteredInstitutions()
 
-  const byInstitution = groupByKey(accounts, 'institution')
-  const byOwner = groupByKey(accounts, 'owner')
+  const byInstitution = institutions
+    .map((i) => ({ name: i.name, value: i.totalBalance }))
+    .sort((a, b) => b.value - a.value)
+
+  const byOwnerMap = new Map<string, number>()
+  for (const inst of institutions) {
+    byOwnerMap.set(inst.owner, (byOwnerMap.get(inst.owner) ?? 0) + inst.totalBalance)
+  }
+  const byOwner = Array.from(byOwnerMap.entries())
+    .map(([name, value]) => ({ name, value }))
+    .sort((a, b) => b.value - a.value)
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4">

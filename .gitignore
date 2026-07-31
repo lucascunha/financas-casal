@@ -1,24 +1,45 @@
-# Logs
+# ── Dependências ─────────────────────────────────────────────────────────────
+node_modules
+
+# ── Build ─────────────────────────────────────────────────────────────────────
+dist
+dist-ssr
+
+# ── Variáveis de ambiente (geradas pelo deploy.sh ou com segredos locais) ─────
+.env.local
+.env.*.local
+.env.production
+
+# ── Logs ──────────────────────────────────────────────────────────────────────
 logs
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
-lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
-*.local
+# ── Terraform ─────────────────────────────────────────────────────────────────
+# Providers e cache de módulos (baixados pelo terraform init)
+infra/.terraform/
 
-# Editor directories and files
+# State contém IDs de recursos e segredos (client secret do Google, etc.)
+infra/terraform.tfstate
+infra/terraform.tfstate.backup
+
+# Arquivo de variáveis (não usar — segredos passados via -var na linha de comando)
+infra/terraform.tfvars
+infra/*.tfvars
+
+# ── Editores ──────────────────────────────────────────────────────────────────
 .vscode/*
 !.vscode/extensions.json
 .idea
-.DS_Store
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+
+# ── SO ────────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db

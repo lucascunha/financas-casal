@@ -1,6 +1,6 @@
 import { DashboardSummaryCards } from '@/components/dashboard/DashboardSummary'
 import { ChartsSection } from '@/components/charts/ChartsSection'
-import { AccountFilters } from '@/components/common/AccountFilters'
+import { InstitutionFilters } from '@/components/common/InstitutionFilters'
 
 export function DashboardPage() {
   return (
@@ -12,8 +12,7 @@ export function DashboardPage() {
         </p>
       </div>
 
-      {/* Filtros afetam todos os indicadores e gráficos */}
-      <AccountFilters />
+      <InstitutionFilters />
 
       <DashboardSummaryCards />
       <ChartsSection />

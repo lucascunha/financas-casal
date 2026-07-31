@@ -1,59 +1,77 @@
 import { create } from 'zustand'
-import { accountService, historyService } from '@/services/accountService'
+import { institutionService } from '@/services/institutionService'
+import { investmentService, historyService } from '@/services/investmentService'
 import { settingsService } from '@/services/settingsService'
-import type { Account, AppSettings, BalanceHistoryEntry } from '@/types'
+import type { Institution, Investment, BalanceHistoryEntry, AppSettings } from '@/types'
 
 export interface Filters {
-  search: string
   owner: string
-  institution: string
-  accountType: string
+  search: string
 }
 
 interface AppState {
-  accounts: Account[]
+  institutions: Institution[]
+  investments: Investment[]
   settings: AppSettings
   filters: Filters
+  isLoading: boolean
+  error: string | null
 
-  saveAccount: (account: Account) => void
-  deleteAccount: (id: string) => void
-  updateBalance: (id: string, newBalance: number) => void
-  updateSettings: (settings: AppSettings) => void
+  saveInstitution: (institution: Institution) => Promise<void>
+  deleteInstitution: (id: string) => Promise<void>
+  saveInvestment: (investment: Investment) => Promise<void>
+  deleteInvestment: (id: string) => Promise<void>
+  updateBalance: (investmentId: string, newBalance: number) => Promise<void>
+  updateSettings: (settings: AppSettings) => Promise<void>
   setFilter: (key: keyof Filters, value: string) => void
   resetFilters: () => void
-  reloadFromStorage: () => void
-  getHistory: () => BalanceHistoryEntry[]
+  reloadFromServer: () => Promise<void>
+  getHistory: (investmentId: string) => Promise<BalanceHistoryEntry[]>
 }
 
-const EMPTY_FILTERS: Filters = {
-  search: '',
-  owner: '',
-  institution: '',
-  accountType: '',
-}
+const DEFAULT_FILTERS: Filters = { owner: '', search: '' }
+const DEFAULT_SETTINGS: AppSettings = { cdiAnnualRate: 15 }
 
 export const useAppStore = create<AppState>((set) => ({
-  accounts: accountService.getAll(),
-  settings: settingsService.get(),
-  filters: EMPTY_FILTERS,
+  institutions: [],
+  investments: [],
+  settings: DEFAULT_SETTINGS,
+  filters: DEFAULT_FILTERS,
+  isLoading: false,
+  error: null,
 
-  saveAccount(account) {
-    accountService.save(account)
-    set({ accounts: accountService.getAll() })
+  async saveInstitution(institution) {
+    await institutionService.save(institution)
+    set({ institutions: await institutionService.getAll() })
   },
 
-  deleteAccount(id) {
-    accountService.delete(id)
-    set({ accounts: accountService.getAll() })
+  async deleteInstitution(id) {
+    await institutionService.delete(id)
+    await investmentService.deleteByInstitution(id)
+    const [institutions, investments] = await Promise.all([
+      institutionService.getAll(),
+      investmentService.getAll(),
+    ])
+    set({ institutions, investments })
   },
 
-  updateBalance(id, newBalance) {
-    accountService.updateBalance(id, newBalance)
-    set({ accounts: accountService.getAll() })
+  async saveInvestment(investment) {
+    await investmentService.save(investment)
+    set({ investments: await investmentService.getAll() })
   },
 
-  updateSettings(settings) {
-    settingsService.save(settings)
+  async deleteInvestment(id) {
+    await investmentService.delete(id)
+    set({ investments: await investmentService.getAll() })
+  },
+
+  async updateBalance(investmentId, newBalance) {
+    await investmentService.updateBalance(investmentId, newBalance)
+    set({ investments: await investmentService.getAll() })
+  },
+
+  async updateSettings(settings) {
+    await settingsService.save(settings)
     set({ settings })
   },
 
@@ -62,17 +80,26 @@ export const useAppStore = create<AppState>((set) => ({
   },
 
   resetFilters() {
-    set({ filters: EMPTY_FILTERS })
+    set({ filters: DEFAULT_FILTERS })
   },
 
-  reloadFromStorage() {
-    set({
-      accounts: accountService.getAll(),
-      settings: settingsService.get(),
-    })
+  async reloadFromServer() {
+    set({ isLoading: true, error: null })
+    try {
+      const [institutions, investments, settings] = await Promise.all([
+        institutionService.getAll(),
+        investmentService.getAll(),
+        settingsService.get(),
+      ])
+      set({ institutions, investments, settings, isLoading: false })
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Erro ao carregar dados.'
+      set({ isLoading: false, error: msg })
+    }
   },
 
-  getHistory() {
-    return historyService.getAll()
+  async getHistory(investmentId) {
+    const all = await historyService.getAll()
+    return all.filter((h) => h.investmentId === investmentId)
   },
 }))

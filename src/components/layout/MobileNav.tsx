@@ -1,10 +1,10 @@
 import { NavLink } from 'react-router-dom'
-import { LayoutDashboard, CreditCard, Settings, Download } from 'lucide-react'
+import { LayoutDashboard, Building2, Settings, Download } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const navItems = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/contas', label: 'Contas', icon: CreditCard },
+  { to: '/instituicoes', label: 'Instituições', icon: Building2 },
   { to: '/backup', label: 'Backup', icon: Download },
   { to: '/configuracoes', label: 'Config', icon: Settings },
 ]

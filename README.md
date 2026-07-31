@@ -1,173 +1,130 @@
 # Reserva Familiar
 
-Painel financeiro para controle do patrimônio de um casal. Centraliza informações de múltiplas instituições financeiras em uma única tela, com cálculos automáticos de rendimento baseados no CDI.
+Aplicação web para gestão financeira compartilhada entre o casal. Permite cadastrar instituições financeiras, acompanhar aplicações, calcular rendimentos estimados com base no CDI e visualizar o patrimônio consolidado em tempo real — com dados sincronizados entre os dois titulares.
 
----
+## Funcionalidades
 
-## Tecnologias
+- **Dashboard** com patrimônio total, rendimento mensal/anual estimado e gráficos por instituição e titular
+- **Instituições e aplicações** — hierarquia Instituição → Aplicações, com cartões expansíveis
+- **Cálculo automático** de taxa anual equivalente e rendimento com base no % do CDI configurado
+- **Indicador de atualização** — sinaliza aplicações desatualizadas (30 e 60 dias)
+- **Filtros** por titular e busca por nome
+- **Backup e restauração** — exporta/importa JSON com todos os dados
+- **Login com Google** — acesso restrito aos emails autorizados
 
-| Tecnologia | Papel |
+## Stack
+
+| Camada | Tecnologia |
 |---|---|
-| React 19 + TypeScript | UI e tipagem |
-| Vite 8 | Build e dev server |
-| Tailwind CSS 4 | Estilos utilitários |
-| Zustand | Estado global |
-| React Hook Form + Zod 4 | Formulários com validação |
-| Recharts | Gráficos |
-| Lucide React | Ícones |
-| React Router 7 | Navegação |
+| Frontend | React 19 + TypeScript + Vite 8 |
+| Estilos | Tailwind CSS 4 |
+| Estado global | Zustand 5 |
+| Formulários | React Hook Form + Zod 4 |
+| Gráficos | Recharts |
+| Roteamento | React Router 7 |
+| Auth | AWS Cognito + Google OAuth 2.0 (PKCE) |
+| API | AWS API Gateway HTTP + Lambda (Node.js 20) |
+| Banco de dados | AWS DynamoDB (single-table design) |
+| Hosting | AWS S3 + CloudFront |
+| Infraestrutura | Terraform |
 
-**Persistência:** localStorage (sem backend nesta versão).
+Custo estimado na AWS: **< $1/mês** para uso doméstico (dentro do free tier).
 
----
-
-## Como executar
+## Desenvolvimento local
 
 ```bash
 npm install
 npm run dev
+# http://localhost:5173
 ```
 
-A aplicação abre em `http://localhost:5173`.
+O login com Google funciona em desenvolvimento — `localhost:5173` está registrado como callback no Cognito.
 
-### Build de produção
+## Deploy na AWS
+
+### Primeira vez
 
 ```bash
-npm run build
-npm run preview
+cd infra
+terraform init
+
+terraform apply \
+  -var="google_client_id=SEU_CLIENT_ID" \
+  -var="google_client_secret=SEU_CLIENT_SECRET" \
+  -var="allowed_emails=email1@gmail.com,email2@gmail.com"
+
+bash deploy.sh
 ```
 
----
+### Atualizações de código
+
+```bash
+cd infra && bash deploy.sh
+```
+
+O script lê os outputs do Terraform, gera o `.env.production`, faz o build e sincroniza com o S3, e invalida o cache do CloudFront automaticamente.
+
+### Variáveis Terraform
+
+| Variável | Descrição |
+|---|---|
+| `google_client_id` | Client ID do OAuth 2.0 no Google Cloud Console |
+| `google_client_secret` | Client Secret correspondente |
+| `allowed_emails` | Emails autorizados, separados por vírgula |
+
+As credenciais são passadas via `-var` e nunca devem ser commitadas.
 
 ## Estrutura do projeto
 
 ```
 src/
-├── types/         # Interfaces e tipos TypeScript
-├── services/      # Acesso a dados (localStorage)
-│   ├── storage.ts         # Abstração do localStorage
-│   ├── accountService.ts  # CRUD de contas e histórico
-│   ├── settingsService.ts # Configurações da aplicação
-│   └── backupService.ts   # Exportar/Importar JSON
-├── store/         # Estado global (Zustand)
-│   └── useAppStore.ts
-├── utils/         # Lógica pura
-│   ├── calculations.ts    # Fórmulas financeiras
-│   └── formatters.ts      # Formatação de moeda, data, %
+├── api/           # Cliente HTTP autenticado (fetch + refresh de token)
+├── auth/          # Fluxo OAuth 2.0 PKCE com Cognito (sem Amplify)
 ├── components/
-│   ├── common/    # Componentes reutilizáveis (Button, Card, Modal, etc.)
-│   ├── dashboard/ # Cards de sumário do Dashboard
-│   ├── charts/    # Gráficos Recharts
-│   ├── forms/     # Formulários de conta e atualização de saldo
-│   └── layout/    # Sidebar, MobileNav, AppLayout
-└── pages/         # Uma página por rota
-    ├── DashboardPage.tsx
-    ├── AccountsPage.tsx
-    ├── SettingsPage.tsx
-    └── BackupPage.tsx
+│   ├── common/    # Button, Card, Modal, InstitutionCard, InstitutionFilters...
+│   ├── charts/    # Gráficos Recharts (pizza, barras)
+│   ├── dashboard/ # Cards de sumário
+│   ├── forms/     # InstitutionForm, InvestmentForm, UpdateBalanceForm
+│   └── layout/    # Sidebar, MobileNav, AppLayout (guarda de autenticação)
+├── hooks/         # useFilteredInstitutions, useDashboardSummary
+├── pages/         # Dashboard, Instituições, Configurações, Backup, Login, Callback
+├── services/      # Camada de acesso à API (institution, investment, settings, backup)
+├── store/         # useAppStore — estado global com ações assíncronas (Zustand)
+├── types/         # Tipos de domínio: Institution, Investment, InstitutionWithMetrics...
+└── utils/         # calculations.ts, formatters.ts, generateId.ts
+
+infra/
+├── lambda/        # index.js (API) e preSignUp.js (trigger Cognito)
+├── *.tf           # Recursos Terraform (Cognito, DynamoDB, Lambda, API GW, S3, CF)
+└── deploy.sh      # Build + sync S3 + invalidação CloudFront
 ```
 
----
+## Arquitetura de dados
 
-## Decisões arquiteturais
+```
+Institution (Instituição)
+└── Investment[] (Aplicações: Saldo Disponível, CDB, Caixinha, Tesouro Direto...)
+     └── BalanceHistoryEntry[] (Histórico de atualizações de saldo)
+```
 
-### Camada de serviços como ponto único de acesso a dados
-
-Toda leitura e escrita de dados passa pelos arquivos em `src/services/`. Hoje eles usam `localStorage`. Quando o backend em Spring Boot existir, **apenas estes arquivos mudam** — os componentes e o store continuam idênticos.
-
-Equivalente ao padrão Repository do Spring: a UI não sabe (e não precisa saber) onde os dados estão armazenados.
-
-### Zustand como estado de sessão
-
-O store (`useAppStore.ts`) centraliza toda lógica de mutação de estado, equivalente a um `@Service` no Spring Boot. Os componentes chamam métodos do store, nunca manipulam dados diretamente.
-
-Zustand foi escolhido sobre Redux por ser mais simples: sem actions, reducers, dispatch — apenas um objeto com estado e funções.
-
-### Tipos calculados vs. tipos persistidos
-
-`Account` é o que persiste no localStorage — apenas os dados brutos.
-`AccountWithMetrics` é computado na hora do render (taxas, rendimentos, status de atualização).
-
-Isso evita dados derivados desatualizados e facilita o recálculo automático quando o CDI muda.
-
-### Filtros globais no store
-
-Os filtros (busca, titular, instituição, tipo) ficam no store Zustand. Assim, Dashboard e página de Contas compartilham os mesmos filtros — todos os indicadores e gráficos refletem a seleção atual.
-
-### Histórico de saldo
-
-Cada atualização de saldo gera um `BalanceHistoryEntry` persistido no localStorage. A estrutura está pronta para uma futura tela de histórico ou exportação.
-
----
+Todos os dados ficam no DynamoDB com chave de partição `family-main`, compartilhada entre os titulares. A chave de ordenação identifica o tipo de entidade: `INSTITUTION#<id>`, `INVESTMENT#<id>`, `HISTORY#<id>`, `SETTINGS#main`.
 
 ## Fórmulas financeiras
 
 ```
-Taxa anual  = CDI × (% do CDI / 100)
-Taxa mensal = (1 + taxa anual)^(1/12) − 1
-Rend. mensal = saldo × taxa mensal
-Rend. anual  = saldo × taxa anual
+Taxa anual  = CDI_atual × (% do CDI / 100)
+Taxa mensal = (1 + taxa_anual)^(1/12) − 1
 
-Média ponderada CDI = Σ(saldo × % CDI) / patrimônio total
+Rendimento mensal = saldo × taxa_mensal
+Rendimento anual  = saldo × taxa_anual
+
+CDI médio (instituição) = Σ(saldo × % CDI) / patrimônio_da_instituição
 ```
-
-Toda lógica de cálculo fica em `src/utils/calculations.ts` — fácil de testar e encontrar.
-
----
 
 ## Indicador de atualização
 
 | Status | Critério |
 |---|---|
-| 🟢 Atualizada | Até 30 dias |
-| 🟡 Atenção | Entre 30 e 60 dias |
-| 🔴 Desatualizada | Mais de 60 dias |
-
----
-
-## Como adicionar uma nova funcionalidade
-
-### Nova página
-
-1. Criar `src/pages/MinhaNovaPage.tsx`
-2. Adicionar a rota em `src/App.tsx`
-3. Adicionar o item de navegação em `src/components/layout/Sidebar.tsx` e `MobileNav.tsx`
-
-### Novo campo em Account
-
-1. Adicionar o campo na interface `Account` em `src/types/index.ts`
-2. Atualizar o formulário `src/components/forms/AccountForm.tsx`
-3. Atualizar o card `src/components/common/AccountCard.tsx` se quiser exibir
-
-### Nova métrica no Dashboard
-
-1. Calcular em `src/utils/calculations.ts` (função `computeDashboardSummary`)
-2. Adicionar o campo em `DashboardSummary` em `src/types/index.ts`
-3. Exibir em `src/components/dashboard/DashboardSummary.tsx`
-
----
-
-## Sugestões para a próxima versão
-
-### Backend Spring Boot
-
-```
-Java 21 / Spring Boot / Maven / Spring Data JPA / PostgreSQL / Flyway / Docker Compose
-```
-
-A migração seria direta:
-
-1. Criar controllers REST com os mesmos contratos que os serviços já expõem
-2. Substituir `localStorage` por `fetch()` nos arquivos de `src/services/`
-3. Adicionar estado de autenticação JWT no store Zustand
-4. Nenhum componente de UI precisa mudar
-
-### Funcionalidades futuras
-
-- **Autenticação** — JWT com Spring Security
-- **Multi-usuário** — separação de dados por usuário no banco
-- **Sincronização em nuvem** — backend como fonte de verdade, substituindo localStorage
-- **Open Finance** — integração via API do Banco Central para atualização automática de saldos
-- **Notificações** — alertas de contas desatualizadas (e-mail ou push)
-- **Metas financeiras** — projeções e acompanhamento de objetivos
-- **Projeções de longo prazo** — simulação de patrimônio em N anos com aportes mensais
+| 🟢 Atualizada | Saldo atualizado há até 30 dias |
+| 🟡 Atenção | Entre 31 e 60 dias |
+| 🔴 Desatualizada | Mais de 60 dias sem atualização |

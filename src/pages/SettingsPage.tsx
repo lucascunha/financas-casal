@@ -34,8 +34,8 @@ export function SettingsPage() {
 
   const currentCdi = watch('cdiAnnualRate')
 
-  function onSubmit(values: FormValues) {
-    updateSettings(values)
+  async function onSubmit(values: FormValues) {
+    await updateSettings(values)
     setSaved(true)
     setTimeout(() => setSaved(false), 3000)
   }

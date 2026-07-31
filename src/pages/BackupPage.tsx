@@ -6,13 +6,13 @@ import { backupService } from '@/services/backupService'
 import { useAppStore } from '@/store/useAppStore'
 
 export function BackupPage() {
-  const reloadFromStorage = useAppStore((s) => s.reloadFromStorage)
+  const reloadFromStorage = useAppStore((s) => s.reloadFromServer)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [importStatus, setImportStatus] = useState<'idle' | 'success' | 'error'>('idle')
   const [errorMessage, setErrorMessage] = useState('')
 
   function handleExport() {
-    backupService.export()
+    backupService.export().catch((e) => alert(e instanceof Error ? e.message : 'Erro ao exportar.'))
   }
 
   async function handleImport(e: React.ChangeEvent<HTMLInputElement>) {

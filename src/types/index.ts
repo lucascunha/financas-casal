@@ -1,7 +1,9 @@
-export type AccountType =
-  | 'Conta Corrente'
-  | 'Conta Remunerada'
+// ── Tipos de domínio ─────────────────────────────────────────────────────────
+
+export type InvestmentType =
+  | 'Saldo Disponível'
   | 'Caixinha'
+  | 'Conta Remunerada'
   | 'CDB'
   | 'Tesouro Direto'
   | 'Fundo'
@@ -15,46 +17,83 @@ export type AccountObjective =
   | 'Aposentadoria'
   | string
 
-export interface Account {
+// Uma instituição financeira (Nubank, PicPay, Itaú…)
+export interface Institution {
   id: string
-  institution: string
-  accountName: string
-  owner: string
-  accountType: AccountType
-  objective?: AccountObjective
+  name: string   // nome da instituição
+  owner: string  // titular (Lucas, Ana…)
+  createdAt: string
+}
+
+// Uma aplicação dentro de uma instituição (saldo disponível, caixinha, CDB…)
+export interface Investment {
+  id: string
+  institutionId: string
+  name: string
+  investmentType: InvestmentType
   balance: number
   cdiPercentage: number
+  objective?: AccountObjective
   notes?: string
-  updatedAt: string // ISO string — fácil de serializar no localStorage
+  updatedAt: string
   createdAt: string
 }
 
 export interface BalanceHistoryEntry {
   id: string
-  accountId: string
+  investmentId: string
   previousBalance: number
   newBalance: number
   recordedAt: string
 }
 
 export interface AppSettings {
-  cdiAnnualRate: number // Ex: 15 para 15%
+  cdiAnnualRate: number // Ex: 15 para 15% ao ano
 }
 
-// Tipo calculado — não persiste, derivado na hora do render
-export interface AccountWithMetrics extends Account {
-  annualRate: number          // CDI × cdiPercentage
-  monthlyRate: number         // (1 + annualRate)^(1/12) − 1
+// ── Tipos calculados — não persistem, derivados na hora do render ─────────────
+
+export interface InvestmentWithMetrics extends Investment {
+  annualRate: number
+  monthlyRate: number
   estimatedMonthlyIncome: number
   estimatedAnnualIncome: number
   freshnessStatus: 'fresh' | 'warning' | 'stale'
 }
 
-export interface DashboardSummary {
+export interface InstitutionWithMetrics extends Institution {
+  investments: InvestmentWithMetrics[]
   totalBalance: number
-  accountCount: number
-  weightedAverageCdi: number  // % do CDI — média ponderada pelo saldo
-  weightedAnnualRate: number  // taxa anual equivalente
+  weightedAverageCdi: number   // % do CDI — média ponderada pelo saldo
+  weightedAnnualRate: number   // taxa anual equivalente
   estimatedMonthlyIncome: number
   estimatedAnnualIncome: number
+  lastUpdatedAt: string        // data da aplicação mais recentemente atualizada
+  freshnessStatus: 'fresh' | 'warning' | 'stale'
+}
+
+export interface DashboardSummary {
+  totalBalance: number
+  institutionCount: number
+  investmentCount: number
+  weightedAverageCdi: number
+  weightedAnnualRate: number
+  estimatedMonthlyIncome: number
+  estimatedAnnualIncome: number
+}
+
+// ── Tipo legado — usado apenas na migração ────────────────────────────────────
+
+export interface LegacyAccount {
+  id: string
+  institution: string
+  accountName: string
+  owner: string
+  accountType: string
+  objective?: string
+  balance: number
+  cdiPercentage: number
+  notes?: string
+  updatedAt: string
+  createdAt: string
 }

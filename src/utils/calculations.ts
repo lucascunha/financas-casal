@@ -1,27 +1,23 @@
-import type { Account, AccountWithMetrics, DashboardSummary } from '@/types'
+import type {
+  Institution,
+  Investment,
+  InvestmentWithMetrics,
+  InstitutionWithMetrics,
+  DashboardSummary,
+} from '@/types'
 
-// Todas as fórmulas financeiras da aplicação ficam aqui.
-// Isso facilita testar e encontrar a lógica de negócio.
-
-export function computeAccountMetrics(
-  account: Account,
+export function computeInvestmentMetrics(
+  investment: Investment,
   cdiAnnualRate: number
-): AccountWithMetrics {
-  const annualRate = (cdiAnnualRate / 100) * (account.cdiPercentage / 100)
+): InvestmentWithMetrics {
+  const annualRate = (cdiAnnualRate / 100) * (investment.cdiPercentage / 100)
   const monthlyRate = Math.pow(1 + annualRate, 1 / 12) - 1
-  const estimatedMonthlyIncome = account.balance * monthlyRate
-  const estimatedAnnualIncome = account.balance * annualRate
-
-  const daysSinceUpdate = daysBetween(new Date(account.updatedAt), new Date())
-  const freshnessStatus =
-    daysSinceUpdate <= 30
-      ? 'fresh'
-      : daysSinceUpdate <= 60
-        ? 'warning'
-        : 'stale'
+  const estimatedMonthlyIncome = investment.balance * monthlyRate
+  const estimatedAnnualIncome = investment.balance * annualRate
+  const freshnessStatus = computeFreshness(investment.updatedAt)
 
   return {
-    ...account,
+    ...investment,
     annualRate,
     monthlyRate,
     estimatedMonthlyIncome,
@@ -30,44 +26,100 @@ export function computeAccountMetrics(
   }
 }
 
-export function computeDashboardSummary(
-  accounts: AccountWithMetrics[]
-): DashboardSummary {
-  const totalBalance = accounts.reduce((sum, a) => sum + a.balance, 0)
-  const estimatedMonthlyIncome = accounts.reduce(
-    (sum, a) => sum + a.estimatedMonthlyIncome,
-    0
-  )
-  const estimatedAnnualIncome = accounts.reduce(
-    (sum, a) => sum + a.estimatedAnnualIncome,
-    0
-  )
+export function computeInstitutionMetrics(
+  institution: Institution,
+  investments: InvestmentWithMetrics[]
+): InstitutionWithMetrics {
+  const totalBalance = investments.reduce((sum, inv) => sum + inv.balance, 0)
 
-  // Média ponderada: soma(saldo × cdiPercentage) / totalBalance
   const weightedAverageCdi =
     totalBalance > 0
-      ? accounts.reduce((sum, a) => sum + a.balance * a.cdiPercentage, 0) /
-        totalBalance
+      ? investments.reduce((sum, inv) => sum + inv.balance * inv.cdiPercentage, 0) / totalBalance
       : 0
 
-  // Taxa anual equivalente à média ponderada do CDI
   const weightedAnnualRate =
     totalBalance > 0
-      ? accounts.reduce((sum, a) => sum + a.balance * a.annualRate, 0) /
-        totalBalance
+      ? investments.reduce((sum, inv) => sum + inv.balance * inv.annualRate, 0) / totalBalance
       : 0
 
+  const estimatedMonthlyIncome = investments.reduce(
+    (sum, inv) => sum + inv.estimatedMonthlyIncome,
+    0
+  )
+  const estimatedAnnualIncome = investments.reduce(
+    (sum, inv) => sum + inv.estimatedAnnualIncome,
+    0
+  )
+
+  // A data mais recente entre as aplicações
+  const lastUpdatedAt =
+    investments.length > 0
+      ? investments.reduce((latest, inv) =>
+          inv.updatedAt > latest ? inv.updatedAt : latest,
+          investments[0].updatedAt
+        )
+      : institution.createdAt
+
+  // Status da instituição = o pior status entre as aplicações
+  const freshnessStatus = investments.some((inv) => inv.freshnessStatus === 'stale')
+    ? 'stale'
+    : investments.some((inv) => inv.freshnessStatus === 'warning')
+      ? 'warning'
+      : 'fresh'
+
   return {
+    ...institution,
+    investments,
     totalBalance,
-    accountCount: accounts.length,
     weightedAverageCdi,
     weightedAnnualRate,
     estimatedMonthlyIncome,
     estimatedAnnualIncome,
+    lastUpdatedAt,
+    freshnessStatus,
   }
 }
 
+export function computeDashboardSummary(
+  institutions: InstitutionWithMetrics[]
+): DashboardSummary {
+  const allInvestments = institutions.flatMap((i) => i.investments)
+  const totalBalance = institutions.reduce((sum, i) => sum + i.totalBalance, 0)
+
+  const weightedAverageCdi =
+    totalBalance > 0
+      ? allInvestments.reduce((sum, inv) => sum + inv.balance * inv.cdiPercentage, 0) / totalBalance
+      : 0
+
+  const weightedAnnualRate =
+    totalBalance > 0
+      ? allInvestments.reduce((sum, inv) => sum + inv.balance * inv.annualRate, 0) / totalBalance
+      : 0
+
+  return {
+    totalBalance,
+    institutionCount: institutions.length,
+    investmentCount: allInvestments.length,
+    weightedAverageCdi,
+    weightedAnnualRate,
+    estimatedMonthlyIncome: allInvestments.reduce(
+      (sum, inv) => sum + inv.estimatedMonthlyIncome,
+      0
+    ),
+    estimatedAnnualIncome: allInvestments.reduce(
+      (sum, inv) => sum + inv.estimatedAnnualIncome,
+      0
+    ),
+  }
+}
+
+function computeFreshness(
+  updatedAt: string
+): 'fresh' | 'warning' | 'stale' {
+  const days = daysBetween(new Date(updatedAt), new Date())
+  return days <= 30 ? 'fresh' : days <= 60 ? 'warning' : 'stale'
+}
+
 function daysBetween(from: Date, to: Date): number {
-  const msPerDay = 1000 * 60 * 60 * 24
-  return Math.floor((to.getTime() - from.getTime()) / msPerDay)
+  return Math.floor((to.getTime() - from.getTime()) / (1000 * 60 * 60 * 24))
 }

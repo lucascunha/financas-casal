@@ -13,7 +13,7 @@ export function DashboardSummaryCards() {
         value={formatCurrency(summary.totalBalance)}
         icon={<Wallet size={18} />}
         iconColor="bg-blue-50 text-blue-600"
-        description={`${summary.accountCount} conta${summary.accountCount !== 1 ? 's' : ''}`}
+        description={`${summary.institutionCount} instituiç${summary.institutionCount !== 1 ? 'ões' : 'ão'} · ${summary.investmentCount} aplicaç${summary.investmentCount !== 1 ? 'ões' : 'ão'}`}
       />
       <SummaryCard
         label="Rentabilidade Média"
@@ -44,11 +44,11 @@ export function DashboardSummaryCards() {
         description="Estimativa para 12 meses"
       />
       <SummaryCard
-        label="Total de Contas"
-        value={String(summary.accountCount)}
+        label="Aplicações Cadastradas"
+        value={String(summary.investmentCount)}
         icon={<CreditCard size={18} />}
         iconColor="bg-orange-50 text-orange-600"
-        description="Contas cadastradas"
+        description={`em ${summary.institutionCount} instituiç${summary.institutionCount !== 1 ? 'ões' : 'ão'}`}
       />
     </div>
   )

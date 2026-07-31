@@ -1,16 +1,12 @@
-import { loadFromStorage, saveToStorage } from './storage'
+import { api } from '@/api/client'
 import type { AppSettings } from '@/types'
 
-const DEFAULT_SETTINGS: AppSettings = {
-  cdiAnnualRate: 15,
-}
-
 export const settingsService = {
-  get(): AppSettings {
-    return loadFromStorage('settings', DEFAULT_SETTINGS)
+  get(): Promise<AppSettings> {
+    return api.get('/settings')
   },
 
-  save(settings: AppSettings): void {
-    saveToStorage('settings', settings)
+  save(settings: AppSettings): Promise<AppSettings> {
+    return api.put('/settings', settings)
   },
 }
